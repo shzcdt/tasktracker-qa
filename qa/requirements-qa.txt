@@ -1,0 +1,7 @@
+pytest>=8
+requests>=2.31
+jsonschema>=4.21
+Faker>=25
+allure-pytest>=2.13
+pytest-xdist>=3.5
+psycopg2-binary>=2.9 ; platform_system != "Windows" or python_version < "3.13"

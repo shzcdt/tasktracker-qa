@@ -1,0 +1,162 @@
+{
+  "info": {
+    "name": "TaskTracker QA",
+    "description": "Postman collection for the TaskTracker API. Chains login -> token -> authenticated calls. Run with Newman in CI:\n  newman run postman/TaskTracker.postman_collection.json -e postman/local.postman_environment.json --reporters cli,htmlextra",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "qa_email", "value": "postman@qa.example.com" },
+    { "key": "qa_password", "value": "qa-Passw0rd!" },
+    { "key": "access_token", "value": "" },
+    { "key": "task_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "register (ignore 409 on rerun)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('register returns 201 or 409 on rerun', () => {",
+            "  pm.expect([201, 409]).to.include(pm.response.code);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{qa_email}}\",\n  \"password\": \"{{qa_password}}\"\n}" }
+          }
+        },
+        {
+          "name": "login -> save token",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status is 200', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.test('token contract', () => {",
+            "  pm.expect(body.access_token).to.be.a('string');",
+            "  pm.expect(body.token_type).to.eql('bearer');",
+            "});",
+            "pm.collectionVariables.set('access_token', body.access_token);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{qa_email}}\",\n  \"password\": \"{{qa_password}}\"\n}" }
+          }
+        },
+        {
+          "name": "me",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('email matches', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('qa_email')));"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tasks",
+      "item": [
+        {
+          "name": "create task -> save id",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status is 201', () => pm.response.to.have.status(201));",
+            "const body = pm.response.json();",
+            "pm.test('defaults applied', () => {",
+            "  pm.expect(body.status).to.eql('NEW');",
+            "  pm.expect(body.priority).to.eql('MEDIUM');",
+            "});",
+            "pm.collectionVariables.set('task_id', String(body.id));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/api/tasks",
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"postman task\",\n  \"description\": \"created from collection\",\n  \"priority\": \"HIGH\"\n}" }
+          }
+        },
+        {
+          "name": "get task",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status is 200', () => pm.response.to.have.status(200));",
+            "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('task_id'))));"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/tasks/{{task_id}}"
+          }
+        },
+        {
+          "name": "list tasks (pagination)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status is 200', () => pm.response.to.have.status(200));",
+            "const body = pm.response.json();",
+            "pm.test('page contract', () => {",
+            "  pm.expect(body).to.have.all.keys('items', 'total', 'limit', 'offset');",
+            "  pm.expect(body.items).to.be.an('array');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/tasks?limit=5&offset=0&status=NEW",
+              "query": [
+                { "key": "limit", "value": "5" },
+                { "key": "offset", "value": "0" },
+                { "key": "status", "value": "NEW" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "negative: blank title -> 4xx",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('blank title is rejected', () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/api/tasks",
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"\"\n}" }
+          }
+        },
+        {
+          "name": "negative: no token -> 401",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('unauthorized is 401', () => pm.response.to.have.status(401));"
+          ] } }],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/tasks"
+          }
+        },
+        {
+          "name": "cleanup: delete task",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('deleted', () => pm.expect([200, 204, 404]).to.include(pm.response.code));"
+          ] } }],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/tasks/{{task_id}}"
+          }
+        }
+      ]
+    }
+  ]
+}

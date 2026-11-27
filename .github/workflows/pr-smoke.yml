@@ -1,0 +1,58 @@
+name: pr-smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: tasktracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qa -d tasktracker"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r app/requirements.txt
+          pip install -r qa/requirements-qa.txt
+
+      - name: Start API
+        env:
+          TASKS_DB_URL: postgresql+psycopg2://qa:qa@localhost:5432/tasktracker
+        run: |
+          uvicorn main:app --host 0.0.0.0 --port 8000 --app-dir app &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+
+      - name: Run smoke tests (parallel)
+        env:
+          QA_PG_DSN: "host=localhost port=5432 dbname=tasktracker user=qa password=qa"
+        run: pytest -m smoke -n auto --alluredir=allure-results
+
+      - name: Upload allure results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results
+          path: allure-results/

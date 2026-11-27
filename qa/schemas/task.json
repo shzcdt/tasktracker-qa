@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "title", "description", "status", "priority", "due_date", "owner_id", "created_at", "updated_at"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "integer" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 2000 },
+    "status": { "enum": ["NEW", "IN_PROGRESS", "DONE", "ARCHIVED"] },
+    "priority": { "enum": ["LOW", "MEDIUM", "HIGH"] },
+    "due_date": { "type": ["string", "null"], "format": "date" },
+    "owner_id": { "type": "integer" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

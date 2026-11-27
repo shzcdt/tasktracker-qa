@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+allure-results/
+allure-report/
+newman-report.html
+.pytest_cache/
+.env
+server.log
