@@ -46,6 +46,7 @@ jobs:
           done
 
       - name: Run smoke tests (parallel)
+        working-directory: qa
         env:
           QA_PG_DSN: "host=localhost port=5432 dbname=tasktracker user=qa password=qa"
         run: pytest -m smoke -n auto --alluredir=allure-results
@@ -55,4 +56,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: allure-results
-          path: allure-results/
+          path: qa/allure-results/

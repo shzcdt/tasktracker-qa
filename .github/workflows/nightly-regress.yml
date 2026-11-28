@@ -51,6 +51,7 @@ jobs:
           done
 
       - name: Run full regression (parallel)
+        working-directory: qa
         env:
           QA_PG_DSN: "host=localhost port=5432 dbname=tasktracker user=qa password=qa"
         run: pytest -m regress -n auto --alluredir=allure-results
@@ -67,7 +68,7 @@ jobs:
         uses: simple-elf/allure-report-action@master
         id: allure
         with:
-          allure_results: allure-results
+          allure_results: qa/allure-results
           allure_report: allure-report
 
       - name: Publish Allure report to GitHub Pages
